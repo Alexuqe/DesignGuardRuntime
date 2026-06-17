@@ -1,0 +1,9 @@
+{
+  "Button/Primary/Large": {
+    "height": 52,
+    "cornerRadius": 12,
+    "backgroundColor": "color.primary",
+    "textColor": "color.text.inverse",
+    "font": "font.button"
+  }
+}
