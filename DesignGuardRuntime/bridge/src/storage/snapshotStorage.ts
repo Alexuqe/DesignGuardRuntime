@@ -1,5 +1,6 @@
 import fs from "node:fs/promises"
 import path from "node:path"
+import { randomUUID } from "node:crypto"
 import type { DGRuntimeSnapshot } from "../contracts/types.js"
 
 export class SnapshotStorage {
@@ -37,7 +38,10 @@ export class SnapshotStorage {
   // half-written latest.json (rename is atomic on the same filesystem).
   private async writeLatestAtomically(serialized: string): Promise<void> {
     const finalPath = path.join(this.directory, "latest.json")
-    const tempPath = path.join(this.directory, `latest.json.tmp-${process.pid}-${Date.now()}`)
+    // randomUUID guarantees a unique temp name even for saves that land in the
+    // same millisecond within this process, so concurrent renames cannot clobber
+    // each other (which would surface as an ENOENT 500 or a wrong latest.json).
+    const tempPath = path.join(this.directory, `latest.json.tmp-${process.pid}-${randomUUID()}`)
     await fs.writeFile(tempPath, serialized, "utf8")
     await fs.rename(tempPath, finalPath)
   }

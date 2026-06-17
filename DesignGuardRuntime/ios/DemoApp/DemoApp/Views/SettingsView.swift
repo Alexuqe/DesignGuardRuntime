@@ -39,12 +39,16 @@ struct SettingsView: View {
             #endif
 
             // Pure-SwiftUI variant rendered to spec, included to show how SwiftUI
-            // introspection differs (its color/radius typically scan as null).
+            // introspection differs: its background/corner-radius are applied via
+            // layers SwiftUI does not expose, so they scan as null / 0. It uses a
+            // non-contracted component on purpose, so that introspection gap does
+            // not produce a misleading "mismatch" in the report — the gap is
+            // visible directly in the snapshot JSON instead.
             DSButtonSwiftUI(title: "Save (SwiftUI)")
             #if DEBUG
             .dgAgentContext(
                 id: "settings.save_button_swiftui",
-                component: "Button/Primary/Large",
+                component: "Button/Preview/SwiftUI",
                 tokens: [
                     .color("color.primary"),
                     .font("font.button"),

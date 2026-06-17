@@ -62,6 +62,23 @@ const swiftUiSnapshot: DGRuntimeSnapshot = {
 const swiftUiIssues = compareWithContracts(swiftUiSnapshot, contracts, tokens)
 assert.equal(swiftUiIssues.length, 0, "null visuals must not create false issues")
 
+// 2b. A measured corner radius of 0 IS compared: a UIKit view that forgets a
+//     required radius must be reported, not silently treated as unmeasured.
+const zeroRadiusSnapshot: DGRuntimeSnapshot = {
+  ...snapshot,
+  elements: [
+    {
+      ...snapshot.elements[0],
+      frame: { x: 16, y: 640, width: 343, height: 52 },
+      colors: null,
+      cornerRadius: 0
+    }
+  ]
+}
+const zeroRadiusIssues = compareWithContracts(zeroRadiusSnapshot, contracts, tokens)
+assert.equal(zeroRadiusIssues.length, 1, "a measured radius of 0 must be compared")
+assert.equal(zeroRadiusIssues[0].property, "cornerRadius")
+
 // 3. Accessibility audit flags a too-small interactive tap target.
 const a11ySnapshot: DGRuntimeSnapshot = {
   ...snapshot,

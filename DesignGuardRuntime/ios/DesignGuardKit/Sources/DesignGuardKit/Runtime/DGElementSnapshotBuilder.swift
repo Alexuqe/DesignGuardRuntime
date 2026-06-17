@@ -137,12 +137,16 @@ public final class DGElementSnapshotBuilder {
         view.dgResolvedBackgroundColor
     }
 
-    // Only report a corner radius we could actually measure. SwiftUI's
-    // `.clipShape` applies a mask layer (radius 0 on `layer.cornerRadius`), so
-    // returning nil there avoids false "radius mismatch" reports downstream.
+    // Report the measured `layer.cornerRadius`, including a real `0`, so a UIKit
+    // view that forgets a required radius is still flagged as a mismatch. "Not
+    // measured" is represented at a higher level by passing no matched view
+    // (cornerRadius stays nil only when there is nothing to read from).
+    //
+    // Note: SwiftUI `.clipShape` applies a mask layer, so its rounded corners
+    // read as 0 here. The DemoApp's pure-SwiftUI variant is therefore not
+    // contract-validated; see SettingsView.
     private func extractCornerRadius(from view: UIView) -> Double? {
-        let radius = view.layer.cornerRadius
-        return radius > 0 ? Double(radius) : nil
+        Double(view.layer.cornerRadius)
     }
 
     private func extractAccessibility(from view: UIView) -> DGAccessibilityInfo {
