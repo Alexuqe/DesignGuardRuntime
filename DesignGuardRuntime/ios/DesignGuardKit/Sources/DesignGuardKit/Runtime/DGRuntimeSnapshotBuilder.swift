@@ -67,6 +67,7 @@ public final class DGRuntimeSnapshotBuilder {
         excluding used: Set<ObjectIdentifier>
     ) -> UIView? {
         let minimumOverlap = 0.3
+        let targetFrame = dgFrame(target)
         var best: UIView?
         var bestScore = minimumOverlap
 
@@ -76,7 +77,7 @@ public final class DGRuntimeSnapshotBuilder {
             let frame = view.convert(view.bounds, to: window)
             guard frame.width > 0, frame.height > 0 else { continue }
 
-            let overlap = intersectionOverUnion(frame, target)
+            let overlap = DGGeometry.intersectionOverUnion(dgFrame(frame), targetFrame)
             if overlap < minimumOverlap { continue }
 
             // Score = overlap, with a small bonus for introspectable visuals so a
@@ -91,13 +92,13 @@ public final class DGRuntimeSnapshotBuilder {
         return best
     }
 
-    private func intersectionOverUnion(_ a: CGRect, _ b: CGRect) -> Double {
-        let intersection = a.intersection(b)
-        guard !intersection.isNull, intersection.width > 0, intersection.height > 0 else { return 0 }
-        let intersectionArea = Double(intersection.width * intersection.height)
-        let unionArea = Double(a.width * a.height) + Double(b.width * b.height) - intersectionArea
-        guard unionArea > 0 else { return 0 }
-        return intersectionArea / unionArea
+    private func dgFrame(_ rect: CGRect) -> DGFrame {
+        DGFrame(
+            x: Double(rect.origin.x),
+            y: Double(rect.origin.y),
+            width: Double(rect.width),
+            height: Double(rect.height)
+        )
     }
 
     private func makeAppInfo() -> DGAppInfo {
