@@ -28,6 +28,14 @@ final class DesignGuardKitTests: XCTestCase {
 
         let json = try DGJSONExporter.string(snapshot)
         XCTAssertTrue(json.contains("settings.save_button"))
-        XCTAssertTrue(json.contains("Button/Primary/Large"))
+
+        // Decode round-trip rather than asserting on raw JSON text: on Linux,
+        // swift-corelibs-Foundation escapes "/" as "\/", so a substring check for
+        // "Button/Primary/Large" is not portable. Decoding normalizes it.
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(DGRuntimeSnapshot.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.elements.first?.id, "settings.save_button")
+        XCTAssertEqual(decoded.elements.first?.component, "Button/Primary/Large")
     }
 }
