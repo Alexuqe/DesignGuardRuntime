@@ -1033,13 +1033,9 @@ DesignGuard.start(...)
 #endif
 ```
 
-You can also add a runtime guard:
-
-```swift
-guard !configuration.environment.isProduction else {
-    return
-}
-```
+`DGEnvironment` has no `production` value (only `.debug`, `.staging`, `.qa`),
+so the compile-time `#if DEBUG` gate above is the guard. Never call
+`DesignGuard.start(...)` outside a DEBUG / STAGING / QA build flag.
 
 ---
 
