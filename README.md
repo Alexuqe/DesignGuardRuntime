@@ -930,12 +930,17 @@ MCP Tool: generate_qa_report
 Human-approved fix suggestion
 ```
 
-Planned resources:
+Available resources (declared in `minimalMcpServer.ts`):
 
 ```text
 designguard://snapshots/latest
-designguard://screens/current
 designguard://reports/latest
+```
+
+Planned resources:
+
+```text
+designguard://screens/current
 designguard://contracts/components
 designguard://contracts/tokens
 ```
@@ -1033,13 +1038,9 @@ DesignGuard.start(...)
 #endif
 ```
 
-You can also add a runtime guard:
-
-```swift
-guard !configuration.environment.isProduction else {
-    return
-}
-```
+`DGEnvironment` has no `production` value (only `.debug`, `.staging`, `.qa`),
+so the compile-time `#if DEBUG` gate above is the guard. Never call
+`DesignGuard.start(...)` outside a DEBUG / STAGING / QA build flag.
 
 ---
 
@@ -1103,6 +1104,9 @@ Source: SettingsView.swift:42
 | Pixel-perfect diff with no false positives | adaptive UI creates many valid visual states |
 | Auto-fix without developer approval | unsafe for code and product quality |
 | Production monitoring | MVP is for debug/staging/QA only |
+
+> **Note:** `DesignGuardKit` contains UIKit/SwiftUI conditional code and must be
+> compiled in an Xcode / macOS / iOS environment for full runtime validation.
 
 ---
 
