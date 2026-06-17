@@ -7,6 +7,8 @@ import UIKit
 public final class DGElementSnapshotBuilder {
     public init() {}
 
+    /// Build a snapshot for a single UIKit view that carries DesignGuard metadata
+    /// (set via `dgSetContext`) or that we otherwise want to capture directly.
     public func makeSnapshot(for view: UIView, in window: UIWindow?) -> DGElementSnapshot? {
         guard !view.isHidden, view.alpha > 0.01 else { return nil }
 
@@ -19,50 +21,71 @@ public final class DGElementSnapshotBuilder {
             component: metadata?.component,
             type: String(describing: type(of: view)),
             text: extractText(from: view),
-            frame: DGFrame(
-                x: Double(frame.origin.x),
-                y: Double(frame.origin.y),
-                width: Double(frame.width),
-                height: Double(frame.height)
-            ),
+            frame: dgFrame(frame),
             font: extractFont(from: view, metadata: metadata),
             colors: extractColors(from: view),
-            cornerRadius: Double(view.layer.cornerRadius),
-            accessibility: DGAccessibilityInfo(
-                identifier: view.accessibilityIdentifier,
-                label: view.accessibilityLabel,
-                traits: String(describing: view.accessibilityTraits),
-                isAccessibilityElement: view.isAccessibilityElement
-            ),
+            cornerRadius: extractCornerRadius(from: view),
+            accessibility: extractAccessibility(from: view),
             source: metadata?.source,
             tokens: metadata?.tokens ?? []
         )
     }
+
+    /// Merge SwiftUI metadata (id/component/tokens/source/frame) with the real
+    /// UIKit view that renders it, recovering runtime visual properties that
+    /// SwiftUI does not expose directly. `matchedView` may be nil if no view
+    /// could be associated with the metadata frame.
+    func makeMergedSnapshot(
+        metadata: DGAgentContextValue,
+        registryFrame: CGRect,
+        matchedView: UIView?,
+        window: UIWindow?
+    ) -> DGElementSnapshot {
+        let renderedFrame = matchedView.map { $0.convert($0.bounds, to: window) }
+        let frame = renderedFrame ?? registryFrame
+
+        return DGElementSnapshot(
+            id: metadata.id,
+            component: metadata.component,
+            type: matchedView.map { String(describing: type(of: $0)) } ?? "SwiftUIView",
+            text: matchedView.flatMap { extractText(from: $0) },
+            frame: dgFrame(frame),
+            font: matchedView.flatMap { extractFont(from: $0, metadata: nil) }
+                ?? fontFromTokens(metadata.tokens),
+            colors: matchedView.flatMap { extractColors(from: $0) },
+            cornerRadius: matchedView.flatMap { extractCornerRadius(from: $0) },
+            accessibility: matchedView.map { extractAccessibility(from: $0) }
+                ?? DGAccessibilityInfo(identifier: metadata.id, label: nil, traits: nil, isAccessibilityElement: nil),
+            source: metadata.source,
+            tokens: metadata.tokens
+        )
+    }
+
+    // MARK: - Extraction
 
     private func extractText(from view: UIView) -> String? {
         if let label = view as? UILabel { return label.text }
         if let button = view as? UIButton { return button.title(for: .normal) ?? button.titleLabel?.text }
         if let textField = view as? UITextField { return textField.text ?? textField.placeholder }
         if let textView = view as? UITextView { return textView.text }
+        // SwiftUI/UIKit composite: fall back to the first descendant label/button title.
+        return firstText(in: view)
+    }
+
+    private func firstText(in view: UIView) -> String? {
+        for subview in view.subviews {
+            if let label = subview as? UILabel, let text = label.text, !text.isEmpty { return text }
+            if let button = subview as? UIButton, let title = button.title(for: .normal) { return title }
+            if let nested = firstText(in: subview) { return nested }
+        }
         return nil
     }
 
     private func extractFont(from view: UIView, metadata: DGViewMetadata?) -> DGFontInfo? {
-        let font: UIFont?
-        if let label = view as? UILabel {
-            font = label.font
-        } else if let button = view as? UIButton {
-            font = button.titleLabel?.font
-        } else if let textField = view as? UITextField {
-            font = textField.font
-        } else if let textView = view as? UITextView {
-            font = textView.font
-        } else {
-            font = nil
-        }
+        let font: UIFont? = resolveFont(in: view)
+        let token = metadata?.tokens.first(where: { $0.kind == .font })?.name
 
         guard let font else {
-            let token = metadata?.tokens.first(where: { $0.kind == .font })?.name
             return token.map { DGFontInfo(familyName: nil, pointSize: nil, weight: nil, token: $0) }
         }
 
@@ -70,28 +93,73 @@ public final class DGElementSnapshotBuilder {
             familyName: font.familyName,
             pointSize: Double(font.pointSize),
             weight: nil,
-            token: metadata?.tokens.first(where: { $0.kind == .font })?.name
+            token: token
         )
     }
 
-    private func extractColors(from view: UIView) -> DGColorInfo? {
-        let textColor: UIColor?
-        if let label = view as? UILabel {
-            textColor = label.textColor
-        } else if let button = view as? UIButton {
-            textColor = button.titleColor(for: .normal) ?? button.titleLabel?.textColor
-        } else if let textField = view as? UITextField {
-            textColor = textField.textColor
-        } else if let textView = view as? UITextView {
-            textColor = textView.textColor
-        } else {
-            textColor = nil
+    private func resolveFont(in view: UIView) -> UIFont? {
+        if let label = view as? UILabel { return label.font }
+        if let button = view as? UIButton { return button.titleLabel?.font }
+        if let textField = view as? UITextField { return textField.font }
+        if let textView = view as? UITextView { return textView.font }
+        for subview in view.subviews {
+            if let font = resolveFont(in: subview) { return font }
         }
+        return nil
+    }
 
-        return DGColorInfo(
-            background: view.backgroundColor?.dgHexString,
-            text: textColor?.dgHexString,
-            tint: view.tintColor?.dgHexString
+    private func fontFromTokens(_ tokens: [DGTokenReference]) -> DGFontInfo? {
+        guard let token = tokens.first(where: { $0.kind == .font })?.name else { return nil }
+        return DGFontInfo(familyName: nil, pointSize: nil, weight: nil, token: token)
+    }
+
+    private func extractColors(from view: UIView) -> DGColorInfo? {
+        let background = resolveBackgroundColor(of: view)?.dgHexString
+        let text = resolveTextColor(of: view)?.dgHexString
+        let tint = view.tintColor?.dgHexString
+
+        if background == nil, text == nil, tint == nil { return nil }
+        return DGColorInfo(background: background, text: text, tint: tint)
+    }
+
+    private func resolveTextColor(of view: UIView) -> UIColor? {
+        if let label = view as? UILabel { return label.textColor }
+        if let button = view as? UIButton { return button.titleColor(for: .normal) ?? button.titleLabel?.textColor }
+        if let textField = view as? UITextField { return textField.textColor }
+        if let textView = view as? UITextView { return textView.textColor }
+        for subview in view.subviews {
+            if let color = resolveTextColor(of: subview) { return color }
+        }
+        return nil
+    }
+
+    private func resolveBackgroundColor(of view: UIView) -> UIColor? {
+        view.dgResolvedBackgroundColor
+    }
+
+    // Only report a corner radius we could actually measure. SwiftUI's
+    // `.clipShape` applies a mask layer (radius 0 on `layer.cornerRadius`), so
+    // returning nil there avoids false "radius mismatch" reports downstream.
+    private func extractCornerRadius(from view: UIView) -> Double? {
+        let radius = view.layer.cornerRadius
+        return radius > 0 ? Double(radius) : nil
+    }
+
+    private func extractAccessibility(from view: UIView) -> DGAccessibilityInfo {
+        DGAccessibilityInfo(
+            identifier: view.accessibilityIdentifier,
+            label: view.accessibilityLabel,
+            traits: String(describing: view.accessibilityTraits),
+            isAccessibilityElement: view.isAccessibilityElement
+        )
+    }
+
+    private func dgFrame(_ rect: CGRect) -> DGFrame {
+        DGFrame(
+            x: Double(rect.origin.x),
+            y: Double(rect.origin.y),
+            width: Double(rect.width),
+            height: Double(rect.height)
         )
     }
 }

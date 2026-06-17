@@ -41,5 +41,31 @@ public extension UIView {
             source: .init(file: "\(file)", line: line)
         )
     }
+
+    /// Best-effort runtime background color. SwiftUI rarely sets
+    /// `UIView.backgroundColor`; it often paints into the layer or a shape
+    /// sublayer, so probe those too and ignore fully transparent fills.
+    var dgResolvedBackgroundColor: UIColor? {
+        if let color = backgroundColor, color.dgAlpha > 0.01 { return color }
+        if let cg = layer.backgroundColor {
+            let color = UIColor(cgColor: cg)
+            if color.dgAlpha > 0.01 { return color }
+        }
+        if let shape = layer as? CAShapeLayer, let fill = shape.fillColor {
+            let color = UIColor(cgColor: fill)
+            if color.dgAlpha > 0.01 { return color }
+        }
+        for sublayer in layer.sublayers ?? [] {
+            if let shape = sublayer as? CAShapeLayer, let fill = shape.fillColor {
+                let color = UIColor(cgColor: fill)
+                if color.dgAlpha > 0.01 { return color }
+            }
+            if let bg = sublayer.backgroundColor {
+                let color = UIColor(cgColor: bg)
+                if color.dgAlpha > 0.01 { return color }
+            }
+        }
+        return nil
+    }
 }
 #endif

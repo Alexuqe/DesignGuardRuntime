@@ -1,0 +1,18 @@
+# Node / bridge
+node_modules/
+dist/
+
+# DesignGuard runtime data (captured snapshots)
+.designguard/
+
+# macOS
+.DS_Store
+
+# Xcode / SwiftPM
+build/
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad/
