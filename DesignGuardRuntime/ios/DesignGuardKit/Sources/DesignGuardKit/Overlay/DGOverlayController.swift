@@ -46,5 +46,17 @@ final class DGOverlayWindow: UIWindow {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    // The overlay spans the whole screen but must never swallow touches meant for
+    // the app underneath. Only forward touches that land on an actual overlay
+    // control; empty (transparent) areas return nil so the event falls through to
+    // the app's key window.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hitView = super.hitTest(point, with: event) else { return nil }
+        if hitView == self || hitView == rootViewController?.view {
+            return nil
+        }
+        return hitView
+    }
 }
 #endif

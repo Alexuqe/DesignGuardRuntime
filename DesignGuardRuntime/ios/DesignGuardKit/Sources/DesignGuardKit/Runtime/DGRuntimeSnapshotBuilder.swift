@@ -13,9 +13,39 @@ public final class DGRuntimeSnapshotBuilder {
 
     public func makeSnapshot(screenName: String, route: String?) -> DGRuntimeSnapshot {
         let window = UIApplication.shared.dgKeyWindow
-        let views = DGViewHierarchyScanner().scan(window: window)
-        let elementBuilder = DGElementSnapshotBuilder()
-        let elements = views.compactMap { elementBuilder.makeSnapshot(for: $0, in: window) }
+        let allViews = DGViewHierarchyScanner().scan(window: window)
+        let builder = DGElementSnapshotBuilder()
+
+        var elements: [DGElementSnapshot] = []
+        var usedViews = Set<ObjectIdentifier>()
+
+        // 1. UIKit views explicitly annotated via `dgSetContext(...)`.
+        for view in allViews where view.dgMetadata != nil {
+            guard let element = builder.makeSnapshot(for: view, in: window) else { continue }
+            elements.append(element)
+            usedViews.insert(ObjectIdentifier(view))
+        }
+
+        // 2. SwiftUI views annotated via `.dgAgentContext(...)`, merged with the
+        //    real rendered view found by frame matching.
+        for entry in DGSwiftUIMetadataRegistry.shared.currentEntries() {
+            let match = bestMatchingView(
+                for: entry.frameInWindow,
+                in: allViews,
+                window: window,
+                excluding: usedViews
+            )
+            if let match {
+                usedViews.insert(ObjectIdentifier(match))
+            }
+            let element = builder.makeMergedSnapshot(
+                metadata: entry.value,
+                registryFrame: entry.frameInWindow,
+                matchedView: match,
+                window: window
+            )
+            elements.append(element)
+        }
 
         return DGRuntimeSnapshot(
             sessionId: session.id,
@@ -24,6 +54,50 @@ public final class DGRuntimeSnapshotBuilder {
             screen: .init(name: screenName, route: route),
             elements: elements,
             screenshot: nil
+        )
+    }
+
+    // Pick the view whose window-space frame best overlaps the SwiftUI metadata
+    // frame (highest intersection-over-union). Among near-equal matches, prefer a
+    // view that actually exposes a background color so we recover real visuals.
+    private func bestMatchingView(
+        for target: CGRect,
+        in views: [UIView],
+        window: UIWindow?,
+        excluding used: Set<ObjectIdentifier>
+    ) -> UIView? {
+        let minimumOverlap = 0.3
+        let targetFrame = dgFrame(target)
+        var best: UIView?
+        var bestScore = minimumOverlap
+
+        for view in views {
+            if used.contains(ObjectIdentifier(view)) { continue }
+            guard !view.isHidden, view.alpha > 0.01 else { continue }
+            let frame = view.convert(view.bounds, to: window)
+            guard frame.width > 0, frame.height > 0 else { continue }
+
+            let overlap = DGGeometry.intersectionOverUnion(dgFrame(frame), targetFrame)
+            if overlap < minimumOverlap { continue }
+
+            // Score = overlap, with a small bonus for introspectable visuals so a
+            // colored leaf wins ties over an invisible wrapper at the same frame.
+            let score = overlap + (view.dgResolvedBackgroundColor != nil ? 0.05 : 0)
+            if score > bestScore {
+                bestScore = score
+                best = view
+            }
+        }
+
+        return best
+    }
+
+    private func dgFrame(_ rect: CGRect) -> DGFrame {
+        DGFrame(
+            x: Double(rect.origin.x),
+            y: Double(rect.origin.y),
+            width: Double(rect.width),
+            height: Double(rect.height)
         )
     }
 

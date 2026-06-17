@@ -115,6 +115,7 @@ From the project root:
 
 ```bash
 cd bridge
+npm install
 npm test
 npm run start
 ```
