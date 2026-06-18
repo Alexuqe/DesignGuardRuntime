@@ -1,0 +1,10 @@
+{
+  "color.primary": "#7048E8",
+  "color.text.inverse": "#FFFFFF",
+  "font.button": {
+    "size": 16,
+    "weight": "semibold"
+  },
+  "radius.m": 12,
+  "size.button.large.height": 52
+}

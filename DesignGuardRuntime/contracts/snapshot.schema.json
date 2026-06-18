@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DesignGuard Runtime Snapshot",
+  "type": "object",
+  "required": [
+    "sessionId",
+    "app",
+    "device",
+    "screen",
+    "elements",
+    "createdAt"
+  ],
+  "properties": {
+    "sessionId": {
+      "type": "string"
+    },
+    "app": {
+      "type": "object"
+    },
+    "device": {
+      "type": "object"
+    },
+    "screen": {
+      "type": "object"
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "screenshot": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "bundle": "DesignGuard Claude Agents Unified Pack",
+  "agents_count": 16,
+  "agents": [
+    "bridge-mcp-agent.md",
+    "cli-ci-agent.md",
+    "dashboard-agent.md",
+    "designguard-opus-orchestrator.md",
+    "designguard-orchestrator.md",
+    "docs-agent.md",
+    "figma-contracts-agent.md",
+    "ios-runtime-sdk-agent.md",
+    "mcp-json-schema-expert.md",
+    "qa-verification-agent.md",
+    "security-agent.md",
+    "shell-ci-language-expert.md",
+    "swift-ios-language-expert.md",
+    "swiftui-metadata-agent.md",
+    "typescript-node-language-expert.md",
+    "xcode-extension-agent.md"
+  ],
+  "model_strategy": {
+    "orchestrator": "Opus",
+    "implementation_agents": "Sonnet 4.6",
+    "reviewer_agents": "Sonnet 4.6"
+  }
+}

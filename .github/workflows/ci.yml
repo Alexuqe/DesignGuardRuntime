@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  bridge:
+    name: Bridge (Node, Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DesignGuardRuntime/bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: npm test
+
+  sdk-core:
+    name: DesignGuardKit core (Swift, Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    defaults:
+      run:
+        working-directory: DesignGuardRuntime/ios/DesignGuardKit
+    steps:
+      - uses: actions/checkout@v4
+      # On Linux the UIKit/SwiftUI files are compiled out via `canImport`, so this
+      # exercises the platform-agnostic core (models, geometry, JSON export) and
+      # runs DGGeometryTests + the snapshot-encoding test without a Simulator.
+      - run: swift test
+
+  ios-build:
+    name: DesignGuardKit iOS build (macOS)
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: DesignGuardRuntime/ios/DesignGuardKit
+    steps:
+      - uses: actions/checkout@v4
+      # Compiles the UIKit/SwiftUI code that Linux skips. Builds for a generic iOS
+      # destination, so no Simulator needs to be booted.
+      - run: xcodebuild build -scheme DesignGuardKit -destination 'generic/platform=iOS'
+
+  demo-app-build:
+    name: DemoApp iOS build (macOS)
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: DesignGuardRuntime/ios/DemoApp
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      # Regenerate from project.yml (the source of truth) so CI is not sensitive
+      # to the hand-authored project.pbxproj committed for local use.
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build DemoApp
+        run: xcodebuild build -scheme DemoApp -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
