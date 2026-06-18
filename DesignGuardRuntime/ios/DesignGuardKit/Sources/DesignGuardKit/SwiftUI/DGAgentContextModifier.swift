@@ -33,9 +33,29 @@ public struct DGAgentContextModifier: ViewModifier {
         content
             .accessibilityIdentifier(value.id)
             #if canImport(UIKit)
-            .background(DGMetadataAttachmentView(value: value))
+            .background(geometryPublisher)
             #endif
     }
+
+    #if canImport(UIKit)
+    // A zero-cost, non-interactive probe that reports the annotated view's frame
+    // (in global/window space) into the registry whenever it appears or changes.
+    private var geometryPublisher: some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in: .global)
+            Color.clear
+                .onAppear { register(frame) }
+                .onChange(of: frame) { newFrame in register(newFrame) }
+                .onDisappear { Task { @MainActor in DGSwiftUIMetadataRegistry.shared.remove(id: value.id) } }
+        }
+    }
+
+    private func register(_ frame: CGRect) {
+        Task { @MainActor in
+            DGSwiftUIMetadataRegistry.shared.update(value, frameInWindow: frame)
+        }
+    }
+    #endif
 }
 
 public extension View {

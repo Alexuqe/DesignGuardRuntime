@@ -5,8 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/src/server/app.js",
+    "start": "npm run build && node dist/src/server/app.js",
     "test": "npm run build && node dist/tests/runTests.js"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@types/node": "^22.19.21",
+    "typescript": "^5.9.3"
+  }
 }

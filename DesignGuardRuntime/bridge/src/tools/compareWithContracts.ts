@@ -30,7 +30,11 @@ export function compareWithContracts(
       })
     }
 
-    if (contract.cornerRadius !== undefined && element.cornerRadius !== contract.cornerRadius) {
+    if (
+      contract.cornerRadius !== undefined &&
+      element.cornerRadius != null &&
+      element.cornerRadius !== contract.cornerRadius
+    ) {
       issues.push({
         elementId,
         component: element.component,
